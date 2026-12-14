@@ -1,0 +1,4 @@
+src/bin/
+*.exe
+*.obj
+__pycache__/
