@@ -11,7 +11,7 @@ A Comparative Study of OpenMP, CUDA and OpenCL".
 - `src/gpu_opencl.cpp` - OpenCL naive and tiled kernels
 - `src/common.h` - matrix initialisation, correctness check, median, GFLOPS
 - `src/build.bat` - Windows build script (MSVC, CUDA Toolkit, OpenCL)
-- `src/run_experiments.py`, `run_opt.py`, `run_small.py`, `clean_opt.py` - experiment drivers
+- `src/run_experiments.py` - experiment driver
 - `results/results.csv`, `results_small.csv`, `results_tile.csv` - raw measurements
 - `scripts/make_figures.py` - regenerates the figures from the CSV files
 
