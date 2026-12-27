@@ -1,8 +1,26 @@
+#include <immintrin.h>
 #include <omp.h>
 #include <string.h>
 #include "common.h"
 
 #define BS 64
+
+/* MSVC does not auto-vectorise the loops of the optimised variant, so AVX2/FMA intrinsics are used */
+#ifdef USE_DOUBLE
+typedef __m256d vec;
+#define VW 4
+#define VSET _mm256_set1_pd
+#define VLOAD _mm256_loadu_pd
+#define VSTORE _mm256_storeu_pd
+#define VFMA _mm256_fmadd_pd
+#else
+typedef __m256 vec;
+#define VW 8
+#define VSET _mm256_set1_ps
+#define VLOAD _mm256_loadu_ps
+#define VSTORE _mm256_storeu_ps
+#define VFMA _mm256_fmadd_ps
+#endif
 
 static void mul_ijk(const real *A, const real *B, real *C, int n)
 {
@@ -53,13 +71,27 @@ static void mul_opt(const real *A, const real *B, real *C, int n)
                     {
                         real a0 = A[(size_t)i * n + k], a1 = A[(size_t)i * n + k + 1], a2 = A[(size_t)i * n + k + 2], a3 = A[(size_t)i * n + k + 3];
                         const real *b0 = B + (size_t)k * n, *b1 = b0 + n, *b2 = b1 + n, *b3 = b2 + n;
-                        for (int j = jj; j < jm; j++) c[j] += a0 * b0[j] + a1 * b1[j] + a2 * b2[j] + a3 * b3[j];
+                        vec v0 = VSET(a0), v1 = VSET(a1), v2 = VSET(a2), v3 = VSET(a3);
+                        int j = jj;
+                        for (; j + VW <= jm; j += VW)
+                        {
+                            vec x = VLOAD(c + j);
+                            x = VFMA(v0, VLOAD(b0 + j), x);
+                            x = VFMA(v1, VLOAD(b1 + j), x);
+                            x = VFMA(v2, VLOAD(b2 + j), x);
+                            x = VFMA(v3, VLOAD(b3 + j), x);
+                            VSTORE(c + j, x);
+                        }
+                        for (; j < jm; j++) c[j] += a0 * b0[j] + a1 * b1[j] + a2 * b2[j] + a3 * b3[j];
                     }
                     for (; k < km; k++)
                     {
                         real a = A[(size_t)i * n + k];
                         const real *bk = B + (size_t)k * n;
-                        for (int j = jj; j < jm; j++) c[j] += a * bk[j];
+                        vec v = VSET(a);
+                        int j = jj;
+                        for (; j + VW <= jm; j += VW) VSTORE(c + j, VFMA(v, VLOAD(bk + j), VLOAD(c + j)));
+                        for (; j < jm; j++) c[j] += a * bk[j];
                     }
                 }
             }
@@ -87,7 +119,7 @@ static void mul_blk(const real *A, const real *B, real *C, int n)
 
 int main(int argc, char **argv)
 {
-    if (argc < 5) { printf("usage: cpu variant(ijk|ikj|blk) N threads reps\n"); return 1; }
+    if (argc < 5) { printf("usage: cpu variant(ijk|ikj|blk|opt) N threads reps\n"); return 1; }
     const char *var = argv[1];
     int n = atoi(argv[2]), th = atoi(argv[3]), reps = atoi(argv[4]);
     omp_set_num_threads(th);
@@ -103,8 +135,9 @@ int main(int argc, char **argv)
         f(A, B, C, n);
         t.push_back((omp_get_wtime() - t0) * 1000.0);
     }
-    double ms = median(t);
-    printf("cpu_%s,%s,%d,%d,%.3f,%.3f,%.2e\n", var, PREC, n, th, ms, gflops(n, ms), check(A, B, C, n));
+    char name[32];
+    snprintf(name, sizeof(name), "cpu_%s", var);
+    report(name, n, th, t, check(A, B, C, n));
     free(A); free(B); free(C);
     return 0;
 }

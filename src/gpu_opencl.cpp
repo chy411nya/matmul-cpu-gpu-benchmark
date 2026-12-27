@@ -3,12 +3,13 @@
 #include <string.h>
 #include "common.h"
 
+#ifndef TILE
 #define TILE 16
+#endif
 #define CKC(x) do { cl_int e = (x); if (e != CL_SUCCESS) { printf("OpenCL error %d line %d\n", e, __LINE__); exit(1); } } while (0)
 
 static const char *src =
 "#ifdef USE_DOUBLE\n#pragma OPENCL EXTENSION cl_khr_fp64 : enable\ntypedef double real;\n#else\ntypedef float real;\n#endif\n"
-"#define TILE 16\n"
 "__kernel void naive(__global const real* A, __global const real* B, __global real* C, int n){\n"
 "  int col=get_global_id(0), row=get_global_id(1);\n"
 "  if(row<n && col<n){ real s=0; for(int k=0;k<n;k++) s+=A[row*n+k]*B[k*n+col]; C[row*n+col]=s; }\n"
@@ -54,10 +55,11 @@ int main(int argc, char **argv)
     cl_context ctx = clCreateContext(NULL, 1, &dev, NULL, NULL, &err); CKC(err);
     cl_command_queue q = clCreateCommandQueue(ctx, dev, CL_QUEUE_PROFILING_ENABLE, &err); CKC(err);
     cl_program prog = clCreateProgramWithSource(ctx, 1, &src, NULL, &err); CKC(err);
+    char opts[64];
 #ifdef USE_DOUBLE
-    const char *opts = "-DUSE_DOUBLE";
+    snprintf(opts, sizeof(opts), "-DTILE=%d -DUSE_DOUBLE", TILE);
 #else
-    const char *opts = "";
+    snprintf(opts, sizeof(opts), "-DTILE=%d", TILE);
 #endif
     if (clBuildProgram(prog, 1, &dev, opts, NULL, NULL) != CL_SUCCESS)
     {
@@ -84,9 +86,10 @@ int main(int argc, char **argv)
             tk.push_back(evms(e3));
             tt.push_back(evms(e1) + evms(e2) + evms(e3) + evms(e4));
         }
-        double err2 = check(hA, hB, hC, n), mk = median(tk), mt = median(tt);
-        printf("opencl_%s_kernel,%s,%d,0,%.3f,%.3f,%.2e\n", names[v], PREC, n, mk, gflops(n, mk), err2);
-        printf("opencl_%s_total,%s,%d,0,%.3f,%.3f,%.2e\n", names[v], PREC, n, mt, gflops(n, mt), err2);
+        double err2 = check(hA, hB, hC, n);
+        char name[32];
+        snprintf(name, sizeof(name), "opencl_%s_kernel", names[v]); report(name, n, 0, tk, err2);
+        snprintf(name, sizeof(name), "opencl_%s_total", names[v]); report(name, n, 0, tt, err2);
     }
     return 0;
 }

@@ -41,7 +41,7 @@ a.axvline(6, color="gray", lw=0.5, ls="-.")
 save("fig1_pscaling.png")
 
 fig, a = plt.subplots(figsize=(W, 2.9))
-a.plot(S, [gf("cpu_opt", n, 12) for n in S], "o-", color="k", label="CPU optimised, 12 threads")
+a.plot(G, [gf("cpu_opt", n, 12) for n in G], "o-", color="k", label="CPU optimised, 12 threads")
 a.plot(G, [gf("cuda_naive_kernel", n) for n in G], "s-", label="CUDA naive")
 a.plot(G, [gf("cuda_tiled_kernel", n) for n in G], "s--", label="CUDA tiled")
 a.plot(G, [gf("opencl_tiled_kernel", n) for n in G], "x-", label="OpenCL tiled")
@@ -62,7 +62,7 @@ save("fig3_transfer.png")
 
 fig, a = plt.subplots(figsize=(W, 2.0))
 ns = [512, 1024, 2048]; w = 0.2
-lab = [("cpu_ikj", 12, "CPU ikj, 12 threads", "0.85"), ("cuda_tiled_kernel", 0, "CUDA tiled", "0.6"),
+lab = [("cpu_opt", 12, "CPU optimised, 12 threads", "0.85"), ("cuda_tiled_kernel", 0, "CUDA tiled", "0.6"),
        ("cublas_kernel", 0, "cuBLAS", "0.35"), ("opencl_tiled_kernel", 0, "OpenCL tiled", "0.1")]
 for i, (im, th, lb, c) in enumerate(lab):
     a.bar([x + (i - 1.5) * w for x in range(3)], [gf(im, n, th, "fp64") for n in ns], w, label=lb, color=c, edgecolor="k", linewidth=0.3)

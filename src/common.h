@@ -48,3 +48,14 @@ static inline double median(std::vector<double> v)
 }
 
 static inline double gflops(int n, double ms) { return 2.0 * n * (double)n * n / (ms * 1e6); }
+
+/* one CSV line: median time plus spread over all repetitions */
+static inline void report(const char *name, int n, int threads, const std::vector<double> &t, double err)
+{
+    double ms = median(t), mean = 0, var = 0;
+    for (double x : t) mean += x / t.size();
+    for (double x : t) var += (x - mean) * (x - mean);
+    double sd = t.size() > 1 ? sqrt(var / (t.size() - 1)) : 0;
+    printf("%s,%s,%d,%d,%.4f,%.3f,%.2e,%.4f,%.4f,%.4f,%d\n", name, PREC, n, threads, ms, gflops(n, ms), err,
+           *std::min_element(t.begin(), t.end()), *std::max_element(t.begin(), t.end()), sd, (int)t.size());
+}

@@ -2,7 +2,9 @@
 #include <cublas_v2.h>
 #include "common.h"
 
+#ifndef TILE
 #define TILE 32
+#endif
 #define CK(x) do { cudaError_t e = (x); if (e != cudaSuccess) { printf("CUDA error %s line %d\n", cudaGetErrorString(e), __LINE__); exit(1); } } while (0)
 
 __global__ void k_naive(const real *A, const real *B, real *C, int n)
@@ -63,7 +65,7 @@ int main(int argc, char **argv)
     const char *names[3] = {"cuda_naive", "cuda_tiled", "cublas"};
     for (int v = 0; v < 3; v++)
     {
-        std::vector<double> th2d, tk, td2h;
+        std::vector<double> tk, tt, tx;
         for (int r = -1; r < reps; r++)
         {
             cudaEventRecord(e0);
@@ -79,13 +81,14 @@ int main(int argc, char **argv)
             cudaEventRecord(e3);
             CK(cudaEventSynchronize(e3));
             if (r < 0) continue;
-            th2d.push_back(timeit(e0, e1)); tk.push_back(timeit(e1, e2)); td2h.push_back(timeit(e2, e3));
+            double up = timeit(e0, e1), ker = timeit(e1, e2), down = timeit(e2, e3);
+            tk.push_back(ker); tt.push_back(up + ker + down); tx.push_back(up + down);
         }
         double err = check(hA, hB, hC, n);
-        double mk = median(tk), mh = median(th2d), md = median(td2h);
-        printf("%s_kernel,%s,%d,0,%.3f,%.3f,%.2e\n", names[v], PREC, n, mk, gflops(n, mk), err);
-        printf("%s_total,%s,%d,0,%.3f,%.3f,%.2e\n", names[v], PREC, n, mh + mk + md, gflops(n, mh + mk + md), err);
-        if (v == 0) printf("cuda_transfer,%s,%d,0,%.3f,0,0\n", PREC, n, mh + md);
+        char name[32];
+        snprintf(name, sizeof(name), "%s_kernel", names[v]); report(name, n, 0, tk, err);
+        snprintf(name, sizeof(name), "%s_total", names[v]); report(name, n, 0, tt, err);
+        if (v == 0) report("cuda_transfer", n, 0, tx, 0);
     }
     return 0;
 }
